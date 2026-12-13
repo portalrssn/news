@@ -1,0 +1,86 @@
+/* RSSN Top — equivalente ao topbar-rssn-style.css + estilos inline da rssnbar.html */
+:root{
+  --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#c9d1d9;
+  --muted:#8b949e; --accent:#58a6ff; --accent2:#1f6feb; --green:#238636;
+  --orange:#f0883e; --red:#f85149; --purple:#bc8cff; --radius:8px;
+  --topbar-h:50px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.5;
+  overflow:hidden;margin:0;
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* Barra principal (custom-nav da rssnbar.html) */
+.custom-nav{
+  display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(135deg,#003366,#0066cc);color:#fff;
+  height:40px;padding:0 16px;position:relative;
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  box-shadow:0 2px 4px rgba(0,0,0,.1);z-index:1000;
+}
+.custom-logo{font-weight:bold;font-size:1.1rem;white-space:nowrap}
+.custom-hamburger{
+  display:none;background:none;border:none;color:#fff;
+  font-size:1.5rem;cursor:pointer;padding:4px 8px;line-height:1;
+}
+.custom-nav-links{
+  list-style:none;margin:0;padding:0;display:flex;gap:16px;
+  overflow-x:auto;white-space:nowrap;scrollbar-width:none;
+}
+.custom-nav-links::-webkit-scrollbar{display:none}
+.custom-nav-links li{flex-shrink:0}
+.custom-nav-links a{
+  color:#fff;text-decoration:none;font-size:.9rem;font-weight:500;
+  transition:opacity .2s;
+}
+.custom-nav-links a:hover{opacity:.8;text-decoration:none}
+
+/* Classes da topbar original (topbar-rssn-style.css) */
+.top-bar{
+  height:var(--topbar-h);display:flex;align-items:center;gap:10px;
+  padding:0 12px;background:#010409;border-bottom:1px solid var(--border);
+  flex-shrink:0;position:relative;z-index:100;
+}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1rem;white-space:nowrap}
+.brand .logo{
+  width:28px;height:28px;border-radius:6px;display:flex;align-items:center;
+  justify-content:center;background:linear-gradient(135deg,var(--accent2),var(--purple));
+  color:#fff;font-size:.85rem;font-weight:800;
+}
+.brand span{color:var(--accent)}
+.nav-links{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{
+  padding:6px 10px;border-radius:6px;color:var(--text);font-size:.85rem;
+  white-space:nowrap;transition:background .15s;
+}
+.nav-links a:hover{background:var(--panel);text-decoration:none}
+.nav-links a.active{background:var(--accent2);color:#fff}
+.menu-toggle{
+  display:none;background:none;border:1px solid var(--border);color:var(--text);
+  font-size:1.2rem;padding:4px 10px;border-radius:6px;cursor:pointer;
+}
+
+/* Responsivo: hambúrguer no mobile */
+@media (max-width:768px){
+  .custom-hamburger{display:block}
+  .custom-nav-links{
+    display:none;flex-direction:column;position:fixed;top:40px;left:0;
+    width:100%;background:#003366;padding:12px 16px;gap:12px;
+    box-shadow:0 4px 6px rgba(0,0,0,.2);z-index:999;overflow-x:visible;
+  }
+  .custom-nav-links.active{display:flex}
+  .menu-toggle{display:block}
+  .nav-links{
+    display:none;position:absolute;top:var(--topbar-h);left:0;right:0;
+    flex-direction:column;background:#010409;border-bottom:1px solid var(--border);
+    padding:8px;z-index:99;
+  }
+  .nav-links.open{display:flex}
+  .brand{font-size:.9rem}
+}
