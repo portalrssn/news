@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Jogo Stand Up Paddle</title>
+<style>
+  :root{
+    --bg:#e8f4f6; --panel:#ffffff; --ink:#12303c; --muted:#55707c;
+    --sea:#0e7c9c; --sea-dark:#0a5d78; --coral:#ff6b4a; --coral-dark:#e04f30;
+    --sand:#ffe3ae; --line:#cfe3e8; --good:#12805c; --shadow:0 18px 45px rgba(10,70,95,.16);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0b1e28; --panel:#122c3a; --ink:#eaf6f9; --muted:#a7c3cd;
+      --sea:#35a7c9; --sea-dark:#1d7d9c; --line:#234655; --shadow:0 18px 45px rgba(0,0,0,.4); }
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    padding:16px 14px max(22px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1020px;margin:0 auto}
+  h1{font-size:clamp(1.5rem,4.5vw,2.3rem);margin:2px 0 2px;letter-spacing:-.02em}
+  h1 .wave{color:var(--sea)}
+  .sub{margin:0 0 14px;color:var(--muted);font-size:.98rem}
+  .hud{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 14px;box-shadow:var(--shadow)}
+  .stat small{display:block;color:var(--muted);font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+  .stat strong{font-size:clamp(1.25rem,4vw,1.7rem);line-height:1.15;font-variant-numeric:tabular-nums}
+  .stat strong span{font-size:.85rem;color:var(--muted);font-weight:600}
+  .stage{position:relative;border-radius:20px;overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line);background:#bfe9f5}
+  canvas{display:block;width:100%;height:auto;aspect-ratio:960/420;touch-action:manipulation;cursor:pointer}
+  .overlay{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(8,48,66,.38);padding:14px;z-index:3;
+  }
+  .overlay[hidden]{display:none}
+  .card{
+    background:rgba(255,255,255,.96);color:#12303c;border-radius:18px;padding:20px 22px;
+    max-width:440px;width:100%;text-align:center;box-shadow:0 22px 50px rgba(0,40,60,.35);
+    max-height:100%;overflow:auto;
+  }
+  .card h2{margin:0 0 6px;font-size:clamp(1.35rem,5vw,1.9rem)}
+  .card p{margin:6px 0;color:#44616d;line-height:1.45}
+  .card .big-score{font-size:2.6rem;font-weight:800;line-height:1.05;color:#0a5d78;font-variant-numeric:tabular-nums}
+  .badge{display:inline-block;background:#fff3d6;color:#8a5a00;border:1px solid #f2cf7e;
+    font-weight:800;font-size:.8rem;padding:4px 12px;border-radius:999px;margin-bottom:6px}
+  .keys{font-size:.88rem}
+  kbd{background:#12303c;color:#fff;border-radius:6px;padding:2px 8px;font-family:inherit;font-size:.82em;box-shadow:0 2px 0 #081c25}
+  .btn{
+    appearance:none;border:0;border-radius:999px;cursor:pointer;font:inherit;font-weight:800;
+    min-height:48px;padding:12px 24px;background:var(--coral);color:#fff;font-size:1.05rem;
+    box-shadow:0 6px 0 var(--coral-dark);transition:transform .06s, box-shadow .06s;
+  }
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--coral-dark)}
+  .btn.secondary{background:var(--panel);color:var(--ink);border:2px solid var(--line);box-shadow:none;font-size:.95rem;padding:10px 18px}
+  .btn:disabled{opacity:.55;cursor:default}
+  .card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  .save-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  .save-row input{
+    font:inherit;min-height:48px;border:2px solid #cfe3e8;border-radius:999px;padding:10px 16px;
+    width:min(210px,100%);color:#12303c;background:#fff;
+  }
+  .save-msg{font-size:.9rem;font-weight:700;color:var(--good);min-height:1.2em}
+  .controls{display:flex;gap:10px;align-items:stretch;margin-top:12px;flex-wrap:wrap}
+  #jumpBtn{flex:1 1 220px;font-size:1.3rem;letter-spacing:.04em;min-height:64px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  .controls .btn.secondary{min-height:64px}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .tip{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px 16px;display:flex;gap:13px;align-items:center;box-shadow:var(--shadow)}
+  .tip svg{flex:0 0 auto}
+  .tip strong{display:block;font-size:1.02rem}
+  .tip span{color:var(--muted);font-size:.92rem;line-height:1.35;display:block}
+  .tip .action{font-weight:800}
+  .tip.jump .action{color:var(--good)}
+  .tip.duck .action{color:var(--coral-dark)}
+  @media (prefers-color-scheme: dark){ .tip.duck .action{color:#ff9a82} .tip.jump .action{color:#4ade9e} }
+  .records{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:14px;box-shadow:var(--shadow)}
+  .records-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .records h2{margin:0;font-size:1.15rem}
+  .records .note{color:var(--muted);font-size:.86rem;margin:4px 0 10px}
+  .records ol{margin:0;padding:0;list-style:none}
+  .records li{
+    display:flex;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid var(--line);
+    font-variant-numeric:tabular-nums;
+  }
+  .records .pos{font-weight:800;color:var(--sea);width:2em;text-align:center}
+  .records .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .records .when{color:var(--muted);font-size:.85rem}
+  .records .pts{font-weight:800}
+  .del{
+    appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);
+    width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:1rem;line-height:1;flex:0 0 auto;
+  }
+  .del:hover{color:var(--coral-dark);border-color:var(--coral)}
+  .empty{color:var(--muted);padding:12px 4px 4px;border-top:1px solid var(--line)}
+  .foot{color:var(--muted);font-size:.88rem;text-align:center;margin:16px 0 0;line-height:1.6}
+  @media (max-width:620px){
+    body{padding:12px 10px max(18px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))}
+    .legend{grid-template-columns:1fr}
+    .stat{padding:8px 10px}
+    /* o palco fica baixo no celular: o painel pode passar da altura dele
+       em vez de cortar instruções e botão */
+    .stage{overflow:visible}
+    canvas{border-radius:20px}
+    .overlay{border-radius:20px;padding:8px}
+    .card{padding:14px 16px;max-height:none}
+    .card h2{font-size:1.25rem}
+    .card p{font-size:.92rem;margin:4px 0}
+    .card .big-score{font-size:2rem}
+    .card .row{margin-top:10px}
+    .records .when{display:none}
+  }
+  @media (prefers-reduced-motion: reduce){ .btn{transition:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Stand Up Paddle <span class="wave">no mar</span></h1>
+  <p class="sub">Remando sem parar: quanto mais longe você vai, mais rápido o mar passa. Um único comando — pular.</p>
+
+  <div class="hud" aria-label="Placar">
+    <div class="stat"><small>Distância</small><strong><span id="score">0</span> <span>m</span></strong></div>
+    <div class="stat"><small>Recorde</small><strong><span id="best">0</span> <span>m</span></strong></div>
+    <div class="stat"><small>Velocidade</small><strong><span id="speed">0</span> <span>km/h</span></strong></div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="960" height="420" aria-label="Jogo: personagem remando em prancha de stand up paddle no mar, desviando de tartarugas e albatrozes"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="card" role="dialog" aria-labelledby="ovTitle">
+        <div class="badge" id="ovBadge" hidden>Novo recorde!</div>
+        <h2 id="ovTitle">Pronto para remar?</h2>
+        <div class="big-score" id="ovScore" hidden>0 m</div>
+        <p id="ovText">Pule por cima das <strong>tartarugas</strong>. Quando vier um <strong>albatroz</strong>, não pule: passe por baixo dele remando.</p>
+        <p class="keys" id="ovKeys"><kbd>Espaço</kbd> ou <kbd>↑</kbd> para pular · clique ou toque também pula · <kbd>P</kbd> pausa</p>
+        <div class="save-row" id="saveRow" hidden>
+          <input id="nameInput" type="text" maxlength="24" placeholder="Seu nome (opcional)" autocomplete="name" aria-label="Seu nome para o recorde">
+          <button class="btn secondary" id="saveBtn" type="button">Salvar recorde</button>
+        </div>
+        <p class="save-msg" id="saveMsg" aria-live="polite"></p>
+        <div class="row">
+          <button class="btn" id="playBtn" type="button">Começar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="jumpBtn" type="button" aria-label="Pular">PULAR</button>
+    <button class="btn secondary" id="pauseBtn" type="button">Pausar</button>
+    <button class="btn secondary" id="restartBtn" type="button">Reiniciar</button>
+    <button class="btn secondary" id="soundBtn" type="button" aria-pressed="true">Som: ligado</button>
+  </div>
+
+  <div class="legend">
+    <div class="tip jump">
+      <svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true">
+        <ellipse cx="30" cy="28" rx="22" ry="14" fill="#2e8b6e"/>
+        <ellipse cx="30" cy="25" rx="16" ry="10" fill="#3aa67f"/>
+        <path d="M18 22h24M24 16v18M38 16v18" stroke="#1f6b52" stroke-width="2.4" fill="none"/>
+        <circle cx="55" cy="24" r="7" fill="#57b98f"/>
+        <circle cx="57" cy="22" r="1.8" fill="#12303c"/>
+        <ellipse cx="14" cy="40" rx="8" ry="4" fill="#57b98f"/>
+        <ellipse cx="44" cy="40" rx="8" ry="4" fill="#57b98f"/>
+      </svg>
+      <div>
+        <strong>Tartaruga na água</strong>
+        <span><span class="action">Pule por cima dela</span> — Espaço, ↑, clique ou toque.</span>
+      </div>
+    </div>
+    <div class="tip duck">
+      <svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true">
+        <path d="M4 12 Q22 2 32 14 Q42 2 60 10 Q44 16 34 20 L30 20 Q18 16 4 12Z" fill="#b9cdd8"/>
+        <ellipse cx="32" cy="22" rx="13" ry="7" fill="#ffffff" stroke="#9db8c6" stroke-width="1.6"/>
+        <circle cx="45" cy="19" r="6" fill="#ffffff" stroke="#9db8c6" stroke-width="1.6"/>
+        <path d="M50 18 L62 21 L50 24Z" fill="#f2a541"/>
+        <circle cx="46" cy="18" r="1.7" fill="#12303c"/>
+        <path d="M20 24 L8 30 L21 29Z" fill="#a9c2d0"/>
+      </svg>
+      <div>
+        <strong>Albatroz voando baixo</strong>
+        <span><span class="action">Não pule!</span> Continue remando e passe por baixo dele.</span>
+      </div>
+    </div>
+  </div>
+
+  <section class="records" aria-labelledby="recTitle">
+    <div class="records-head">
+      <h2 id="recTitle">Meus recordes</h2>
+      <button class="btn secondary" id="clearBtn" type="button">Apagar todos</button>
+    </div>
+    <p class="note">Salvos neste navegador, neste aparelho. Ao fim de cada partida, você escolhe se quer guardar o resultado.</p>
+    <ol id="recordList"></ol>
+    <div class="empty" id="recordEmpty">Nenhum recorde salvo ainda. Reme a primeira partida!</div>
+  </section>
+
+  <p class="foot"><kbd>Espaço</kbd> / <kbd>↑</kbd> / clique / toque = pular &nbsp;·&nbsp; <kbd>P</kbd> = pausar &nbsp;·&nbsp; <kbd>Enter</kbd> = começar de novo</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var W = window.innerWidth < 620 ? 580 : 960, H = 420, WATER_Y = 322;
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+
+  var scoreEl = document.getElementById("score");
+  var bestEl = document.getElementById("best");
+  var speedEl = document.getElementById("speed");
+  var overlay = document.getElementById("overlay");
+  var ovTitle = document.getElementById("ovTitle");
+  var ovText = document.getElementById("ovText");
+  var ovKeys = document.getElementById("ovKeys");
+  var ovScore = document.getElementById("ovScore");
+  var ovBadge = document.getElementById("ovBadge");
+  var playBtn = document.getElementById("playBtn");
+  var pauseBtn = document.getElementById("pauseBtn");
+  var restartBtn = document.getElementById("restartBtn");
+  var jumpBtn = document.getElementById("jumpBtn");
+  var soundBtn = document.getElementById("soundBtn");
+  var saveRow = document.getElementById("saveRow");
+  var saveBtn = document.getElementById("saveBtn");
+  var saveMsg = document.getElementById("saveMsg");
+  var nameInput = document.getElementById("nameInput");
+  var recordList = document.getElementById("recordList");
+  var recordEmpty = document.getElementById("recordEmpty");
+  var clearBtn = document.getElementById("clearBtn");
+
+  /* ---------- recordes (localStorage do navegador) ---------- */
+  var REC_KEY = "sup-jogo-recordes-v1";
+  var NAME_KEY = "sup-jogo-nome-v1";
+  var records = [];
+  try {
+    var raw = window.localStorage.getItem(REC_KEY);
+    if (raw) { var parsed = JSON.parse(raw); if (Array.isArray(parsed)) records = parsed; }
+    nameInput.value = window.localStorage.getItem(NAME_KEY) || "";
+  } catch (e) { records = []; }
+
+  function persistRecords(){
+    try { window.localStorage.setItem(REC_KEY, JSON.stringify(records)); } catch (e) {}
+  }
+  function bestScore(){
+    return records.length ? records[0].score : 0;
+  }
+  function renderRecords(){
+    records.sort(function(a,b){ return b.score - a.score; });
+    records = records.slice(0, 10);
+    recordList.innerHTML = "";
+    records.forEach(function(r, i){
+      var li = document.createElement("li");
+      var pos = document.createElement("span"); pos.className = "pos"; pos.textContent = (i+1) + "º";
+      var who = document.createElement("span"); who.className = "who"; who.textContent = r.name || "Sem nome";
+      var when = document.createElement("span"); when.className = "when";
+      when.textContent = new Date(r.date).toLocaleDateString("pt-BR", {day:"2-digit",month:"2-digit",year:"numeric"});
+      var pts = document.createElement("span"); pts.className = "pts"; pts.textContent = r.score + " m";
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "del"; del.textContent = "✕";
+      del.setAttribute("aria-label", "Apagar recorde de " + r.score + " metros");
+      del.addEventListener("click", function(){
+        records.splice(i, 1); persistRecords(); renderRecords(); updateHud();
+      });
+      li.appendChild(pos); li.appendChild(who); li.appendChild(when); li.appendChild(pts); li.appendChild(del);
+      recordList.appendChild(li);
+    });
+    recordEmpty.style.display = records.length ? "none" : "block";
+    clearBtn.disabled = !records.length;
+  }
+  clearBtn.addEventListener("click", function(){
+    records = []; persistRecords(); renderRecords(); updateHud();
+  });
+
+  /* ---------- som (WebAudio, sem arquivos) ---------- */
+  var soundOn = true, audioCtx = null;
+  function beep(freq, dur, type, vol, slideTo){
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine"; o.frequency.value = freq;
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+  soundBtn.addEventListener("click", function(){
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? "Som: ligado" : "Som: desligado";
+    soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+  });
+
+  /* ---------- estado do jogo ---------- */
+  var PLAYER_X = W < 700 ? 118 : 150;
+  var state = "ready";           // ready | playing | paused | over
+  var distance = 0;              // px percorridos
+  var elapsed = 0;               // segundos remando
+  var speed = 0;                 // px/s
+  var jumpY = 0, vy = 0, grounded = true, bufferedJump = 0;
+  var obstacles = [], particles = [];
+  var spawnIn = 0;               // px até o próximo obstáculo
+  var lastMilestone = 0, milestoneMsg = "", milestoneUntil = 0;
+  var crashKind = "", savedThisRun = false, finalScore = 0;
+  var animT = 0;
+
+  var GRAVITY = 2350, JUMP_V = -930;
+  var BASE_SPEED = W < 700 ? 320 : 390, MAX_SPEED = W < 700 ? 720 : 990;
+
+  function scoreMeters(){ return Math.floor(distance / 50); }
+
+  function reset(){
+    distance = 0; elapsed = 0; speed = BASE_SPEED;
+    jumpY = 0; vy = 0; grounded = true; bufferedJump = 0;
+    obstacles = []; particles = [];
+    spawnIn = 260; lastMilestone = 0; milestoneMsg = "";
+    savedThisRun = false; finalScore = 0;
+  }
+
+  function startGame(){
+    reset();
+    state = "playing";
+    overlay.hidden = true;
+    pauseBtn.textContent = "Pausar";
+    updateHud();
+  }
+
+  function showOverlay(kind){
+    saveMsg.textContent = "";
+    if (kind === "ready"){
+      ovBadge.hidden = true; ovScore.hidden = true; saveRow.hidden = true; ovKeys.hidden = false;
+      ovTitle.textContent = "Pronto para remar?";
+      ovText.innerHTML = "Pule por cima das <strong>tartarugas</strong>. Quando vier um <strong>albatroz</strong>, não pule: passe por baixo dele remando.";
+      playBtn.textContent = "Começar";
+    } else if (kind === "paused"){
+      ovBadge.hidden = true; ovScore.hidden = true; saveRow.hidden = true; ovKeys.hidden = false;
+      ovTitle.textContent = "Pausado";
+      ovText.textContent = "Respire, olhe o mar… e volte a remar quando quiser.";
+      playBtn.textContent = "Continuar";
+    } else if (kind === "over"){
+      ovKeys.hidden = true;
+      ovTitle.textContent = crashKind === "bird" ? "O albatroz te pegou!" : "Você tropeçou na tartaruga!";
+      ovText.textContent = crashKind === "bird"
+        ? "Com albatroz voando baixo, o segredo é não pular: passe por baixo remando."
+        : "Com tartaruga na água, pule por cima dela um pouco antes de chegar.";
+      ovScore.hidden = false;
+      ovScore.textContent = finalScore + " m";
+      ovBadge.hidden = !(finalScore > 0 && finalScore > bestScore());
+      saveRow.hidden = finalScore <= 0;
+      saveBtn.disabled = false;
+      playBtn.textContent = "Jogar de novo";
+    }
+    overlay.hidden = false;
+  }
+
+  function gameOver(kind){
+    state = "over";
+    crashKind = kind;
+    finalScore = scoreMeters();
+    beep(220, 0.35, "sawtooth", 0.06, 70);
+    splash(PLAYER_X, WATER_Y + 4, 26);
+    showOverlay("over");
+    updateHud();
+  }
+
+  function togglePause(){
+    if (state === "playing"){
+      state = "paused"; pauseBtn.textContent = "Continuar"; showOverlay("paused");
+    } else if (state === "paused"){
+      state = "playing"; pauseBtn.textContent = "Pausar"; overlay.hidden = true;
+    }
+  }
+
+  function pressJump(){
+    if (state === "ready" || state === "over"){ startGame(); return; }
+    if (state === "paused"){ togglePause(); return; }
+    if (grounded){
+      vy = JUMP_V; grounded = false;
+      beep(420, 0.16, "sine", 0.07, 760);
+      splash(PLAYER_X - 30, WATER_Y + 4, 8);
+    } else {
+      bufferedJump = 0.13;
+    }
+  }
+
+  saveBtn.addEventListener("click", function(){
+    if (savedThisRun || finalScore <= 0) return;
+    var name = nameInput.value.trim().slice(0, 24);
+    try { window.localStorage.setItem(NAME_KEY, name); } catch (e) {}
+    records.push({ score: finalScore, name: name, date: Date.now() });
+    records.sort(function(a,b){ return b.score - a.score; });
+    records = records.slice(0, 10);
+    persistRecords(); renderRecords(); updateHud();
+    savedThisRun = true;
+    saveBtn.disabled = true;
+    ovBadge.hidden = true;
+    saveMsg.textContent = "Recorde salvo neste navegador.";
+    beep(660, 0.14, "sine", 0.07, 990);
+  });
+
+  playBtn.addEventListener("click", function(){
+    if (state === "paused") togglePause(); else startGame();
+  });
+  pauseBtn.addEventListener("click", togglePause);
+  restartBtn.addEventListener("click", startGame);
+  jumpBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); pressJump(); });
+  canvas.addEventListener("pointerdown", function(e){ e.preventDefault(); pressJump(); });
+
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") {
+      if (e.code === "Enter" && state === "over" && !savedThisRun) { saveBtn.click(); }
+      return;
+    }
+    if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW"){
+      e.preventDefault();
+      if (!e.repeat) pressJump();
+    } else if (e.code === "KeyP" || e.code === "Escape"){
+      togglePause();
+    } else if (e.code === "Enter"){
+      if (state !== "playing") pressJump();
+    }
+  });
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden && state === "playing") togglePause();
+  });
+
+  function updateHud(){
+    scoreEl.textContent = scoreMeters();
+    bestEl.textContent = Math.max(bestScore(), state === "playing" ? scoreMeters() : 0);
+    speedEl.textContent = state === "ready" ? 0 : Math.round(speed / 28);
+  }
+
+  /* ---------- partículas ---------- */
+  function splash(x, y, n){
+    for (var i = 0; i < n; i++){
+      particles.push({
+        x: x + (Math.random() - 0.5) * 40, y: y,
+        vx: (Math.random() - 0.7) * 160, vy: -Math.random() * 230 - 40,
+        life: 0.55 + Math.random() * 0.4, r: 2 + Math.random() * 3.5
+      });
+    }
+  }
+
+  /* ---------- lógica ---------- */
+  function spawnObstacle(){
+    var kind = Math.random() < 0.52 ? "turtle" : "bird";
+    // nunca dois albatrozes seguidos sem respiro, nem ave colada numa tartaruga
+    var last = obstacles.length ? obstacles[obstacles.length - 1] : null;
+    if (last && last.kind === "bird" && kind === "bird" && Math.random() < 0.6) kind = "turtle";
+    obstacles.push({ kind: kind, x: W + 90, phase: Math.random() * Math.PI * 2, passed: false });
+    // distância até o próximo: tempo de reação parecido mesmo acelerando
+    var gapSeconds = 1.05 + Math.random() * 0.75;
+    spawnIn = speed * gapSeconds;
+  }
+
+  function playerBox(){
+    return { x1: PLAYER_X - 40, x2: PLAYER_X + 40, y1: WATER_Y - jumpY - 80, y2: WATER_Y - jumpY + 4 };
+  }
+  function obstacleBox(o){
+    if (o.kind === "turtle"){
+      return { x1: o.x - 30, x2: o.x + 32, y1: WATER_Y - 30, y2: WATER_Y + 6 };
+    }
+    var by = WATER_Y - 124 + Math.sin(animT * 3.2 + o.phase) * 4;
+    return { x1: o.x - 38, x2: o.x + 40, y1: by - 13, y2: by + 13 };
+  }
+  function overlaps(a, b){
+    return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+  }
+
+  function update(dt){
+    animT += dt;
+    // partículas vivem em qualquer estado (respingo do tombo, etc.)
+    for (var i = particles.length - 1; i >= 0; i--){
+      var p = particles[i];
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    if (state !== "playing") return;
+
+    elapsed += dt;
+    // acelera com o tempo remando sem errar
+    speed = Math.min(MAX_SPEED, BASE_SPEED + elapsed * (MAX_SPEED - BASE_SPEED) / 57);
+    distance += speed * dt;
+
+    // pulo
+    if (!grounded){
+      vy += GRAVITY * dt;
+      jumpY -= vy * dt;
+      if (jumpY <= 0){
+        jumpY = 0; vy = 0; grounded = true;
+        splash(PLAYER_X - 10, WATER_Y + 4, 10);
+        beep(180, 0.1, "sine", 0.04, 120);
+        if (bufferedJump > 0){ bufferedJump = 0; pressJump(); }
+      }
+    }
+    if (bufferedJump > 0) bufferedJump -= dt;
+    if (grounded && Math.random() < 0.5){
+      particles.push({ x: PLAYER_X - 58, y: WATER_Y + 5, vx: -speed * 0.35, vy: -20 - Math.random() * 30,
+                       life: 0.4, r: 1.6 + Math.random() * 2.2 });
+    }
+
+    // obstáculos
+    spawnIn -= speed * dt;
+    if (spawnIn <= 0) spawnObstacle();
+    var pb = playerBox();
+    for (var j = obstacles.length - 1; j >= 0; j--){
+      var o = obstacles[j];
+      o.x -= speed * dt * (o.kind === "bird" ? 1.12 : 1); // albatroz voa ao encontro
+      if (!o.passed && o.x < PLAYER_X - 60){
+        o.passed = true;
+        beep(880, 0.08, "sine", 0.035);
+      }
+      if (o.x < -110){ obstacles.splice(j, 1); continue; }
+      if (overlaps(pb, obstacleBox(o))){ gameOver(o.kind); return; }
+    }
+
+    // marcos de distância
+    var m = scoreMeters();
+    if (m >= lastMilestone + 100){
+      lastMilestone = Math.floor(m / 100) * 100;
+      milestoneMsg = lastMilestone + " m — a maré está acelerando!";
+      milestoneUntil = animT + 1.8;
+      beep(587, 0.12, "sine", 0.06); setTimeout(function(){ beep(880, 0.16, "sine", 0.06); }, 110);
+    }
+    updateHud();
+  }
+
+  /* ---------- desenho ---------- */
+  function seeded(n){ var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
+
+  function drawSky(){
+    var g = ctx.createLinearGradient(0, 0, 0, WATER_Y);
+    g.addColorStop(0, "#7fd0ee"); g.addColorStop(0.65, "#c4ecf8"); g.addColorStop(1, "#eaf9fd");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, WATER_Y + 2);
+    // sol
+    ctx.fillStyle = "#ffd94d";
+    ctx.beginPath(); ctx.arc(W - 112, 66, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,217,77,.35)";
+    ctx.beginPath(); ctx.arc(W - 112, 66, 50, 0, Math.PI * 2); ctx.fill();
+    // nuvens (parallax lento)
+    ctx.fillStyle = "rgba(255,255,255,.92)";
+    for (var i = 0; i < 7; i++){
+      var cx = ((i * 230 + seeded(i) * 90 - distance * 0.12) % (W + 260) + W + 260) % (W + 260) - 130;
+      var cy = 38 + seeded(i + 20) * 78, s = 0.75 + seeded(i + 40) * 0.7;
+      cloud(cx, cy, s);
+    }
+    // ilhas distantes
+    ctx.fillStyle = "#8fc7b8";
+    island(((120 - distance * 0.22) % (W + 420) + W + 420) % (W + 420) - 210, 210, 46);
+    ctx.fillStyle = "#79b8a6";
+    island(((640 - distance * 0.3) % (W + 520) + W + 520) % (W + 520) - 260, 260, 58);
+  }
+  function cloud(x, y, s){
+    ctx.beginPath();
+    ctx.ellipse(x, y, 42 * s, 17 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(x - 28 * s, y + 5 * s, 28 * s, 13 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 30 * s, y + 5 * s, 30 * s, 14 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  function island(x, w, h){
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, WATER_Y);
+    ctx.quadraticCurveTo(x - w * 0.18, WATER_Y - h, x + w * 0.08, WATER_Y - h * 0.72);
+    ctx.quadraticCurveTo(x + w * 0.32, WATER_Y - h * 0.4, x + w / 2, WATER_Y);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawSea(){
+    var g = ctx.createLinearGradient(0, WATER_Y, 0, H);
+    g.addColorStop(0, "#1b9bbd"); g.addColorStop(0.35, "#0e7c9c"); g.addColorStop(1, "#085a78");
+    ctx.fillStyle = g; ctx.fillRect(0, WATER_Y, W, H - WATER_Y);
+    // linha da superfície
+    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (var x = 0; x <= W; x += 8){
+      var y = WATER_Y + Math.sin((x + distance) * 0.045) * 2.4;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    // ondinhas passando
+    ctx.lineWidth = 2.4; ctx.lineCap = "round";
+    for (var row = 0; row < 4; row++){
+      var wy = WATER_Y + 20 + row * 21;
+      var par = 0.55 + row * 0.22;
+      ctx.strokeStyle = "rgba(255,255,255," + (0.32 - row * 0.05) + ")";
+      for (var i = 0; i < 9; i++){
+        var wx = ((i * 137 + seeded(row * 31 + i) * 60 - distance * par) % (W + 120) + W + 120) % (W + 120) - 60;
+        var len = 26 + seeded(row * 57 + i) * 30;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + Math.sin(animT * 2 + i) * 1.5);
+        ctx.quadraticCurveTo(wx + len / 2, wy - 4, wx + len, wy);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawTurtle(o){
+    var bob = Math.sin(animT * 2.4 + o.phase) * 2.5;
+    var x = o.x, y = WATER_Y + bob;
+    ctx.save(); ctx.translate(x, y);
+    // nadadeiras
+    ctx.fillStyle = "#57b98f";
+    ctx.beginPath(); ctx.ellipse(-24, 4, 13, 5.5, 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(20, 5, 12, 5.5, -0.4, 0, Math.PI * 2); ctx.fill();
+    // casco
+    ctx.fillStyle = "#2e8b6e";
+    ctx.beginPath(); ctx.ellipse(0, -6, 36, 24, 0, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#3aa67f";
+    ctx.beginPath(); ctx.ellipse(-2, -10, 27, 17, 0, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#1f6b52"; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-24, -18); ctx.lineTo(20, -18);
+    ctx.moveTo(-12, -27); ctx.lineTo(-12, -7);
+    ctx.moveTo(8, -27); ctx.lineTo(8, -7);
+    ctx.stroke();
+    // cabeça (olhando para o remador)
+    ctx.fillStyle = "#57b98f";
+    ctx.beginPath(); ctx.arc(-40, -12, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#12303c";
+    ctx.beginPath(); ctx.arc(-44, -15, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#1f6b52"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(-46, -8, 4, 0.3, 1.6); ctx.stroke();
+    // espuminha ao redor
+    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(0, 4, 44, 6, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBird(o){
+    var by = WATER_Y - 124 + Math.sin(animT * 3.2 + o.phase) * 4;
+    var flap = Math.sin(animT * 9 + o.phase) * 20;
+    ctx.save(); ctx.translate(o.x, by);
+    // asa de trás
+    ctx.fillStyle = "#cfdbe2";
+    ctx.beginPath();
+    ctx.moveTo(2, -2); ctx.quadraticCurveTo(28, -16 - flap * 0.7, 58, -8 - flap);
+    ctx.quadraticCurveTo(30, 2, 6, 4); ctx.closePath(); ctx.fill();
+    // cauda
+    ctx.fillStyle = "#dbe6ec";
+    ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(44, -6); ctx.lineTo(42, 6); ctx.lineTo(22, 6); ctx.closePath(); ctx.fill();
+    // corpo
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.ellipse(0, 0, 30, 13, -0.06, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#eef4f7";
+    ctx.beginPath(); ctx.ellipse(2, 5, 24, 8, -0.06, 0, Math.PI * 2); ctx.fill();
+    // asa da frente (longa, de albatroz)
+    ctx.fillStyle = "#f4f8fa";
+    ctx.beginPath();
+    ctx.moveTo(-2, -4); ctx.quadraticCurveTo(24, -26 - flap, 66, -18 - flap * 1.15);
+    ctx.quadraticCurveTo(34, -4, 4, 5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#3c4a54";
+    ctx.beginPath();
+    ctx.moveTo(52, -20 - flap * 1.08); ctx.quadraticCurveTo(62, -19 - flap * 1.13, 66, -18 - flap * 1.15);
+    ctx.quadraticCurveTo(58, -13 - flap * 0.95, 48, -12 - flap * 0.9); ctx.closePath(); ctx.fill();
+    // cabeça + bico apontando para o remador
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(-28, -7, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f2a541";
+    ctx.beginPath(); ctx.moveTo(-37, -9); ctx.lineTo(-56, -4); ctx.lineTo(-37, -1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#12303c";
+    ctx.beginPath(); ctx.arc(-31, -9, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function limb(x1, y1, x2, y2, x3, y3, color, width){
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+  }
+
+  function drawPlayer(){
+    var bob = grounded ? Math.sin(animT * 3.4) * 2 : 0;
+    var baseY = WATER_Y - jumpY + bob;
+    var tilt = grounded ? Math.sin(animT * 3.4) * 0.02 : Math.max(-0.16, Math.min(0.2, vy / 4200));
+    ctx.save();
+    ctx.translate(PLAYER_X, baseY);
+    ctx.rotate(tilt);
+    // sombra na água
+    if (jumpY > 4){
+      ctx.fillStyle = "rgba(4,60,84,.25)";
+      ctx.beginPath(); ctx.ellipse(0, jumpY + 8, 58 - Math.min(26, jumpY * 0.12), 7, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // prancha
+    ctx.fillStyle = "#ffcf4d";
+    ctx.beginPath();
+    ctx.moveTo(-66, 2);
+    ctx.quadraticCurveTo(-40, -5, 30, -5);
+    ctx.quadraticCurveTo(62, -5, 72, -12);
+    ctx.quadraticCurveTo(66, 3, 34, 7);
+    ctx.quadraticCurveTo(-34, 10, -66, 2);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ff6b4a";
+    ctx.beginPath();
+    ctx.moveTo(-66, 2); ctx.quadraticCurveTo(-34, 10, 34, 7); ctx.quadraticCurveTo(62, 5, 72, -12);
+    ctx.quadraticCurveTo(64, 8, 30, 12); ctx.quadraticCurveTo(-36, 14, -66, 2);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#0e7c9c";
+    ctx.fillRect(-26, -7, 52, 4);
+
+    // remada: ângulo do remo oscila; no ar, remo erguido
+    var stroke = grounded ? Math.sin(animT * 4.6) : 0.55;
+    var handTopX = 16 + stroke * 7, handTopY = -58;
+    var bladeX = 34 + stroke * 22, bladeY = grounded ? 6 : -22;
+    // remo (atrás do corpo)
+    ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(handTopX - 4, handTopY - 8); ctx.lineTo(bladeX, bladeY); ctx.stroke();
+    ctx.fillStyle = "#0e7c9c";
+    ctx.save(); ctx.translate(bladeX, bladeY); ctx.rotate(0.5 + stroke * 0.3);
+    ctx.beginPath(); ctx.ellipse(0, 6, 6, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+    // pernas (dobradas no pulo)
+    var hipY = -40, kneeBend = grounded ? 4 : 13;
+    limb(-4, hipY, -8 - kneeBend * 0.4, -20, -13, -6, "#c97b4a", 8);
+    limb(6, hipY, 12 + kneeBend * 0.5, -20, 15, -6, "#e09a63", 8);
+    // bermuda
+    ctx.fillStyle = "#146b8a";
+    ctx.beginPath();
+    ctx.moveTo(-11, -48); ctx.lineTo(13, -48); ctx.lineTo(16, -30); ctx.lineTo(4, -30);
+    ctx.lineTo(1, -38); ctx.lineTo(-3, -30); ctx.lineTo(-13, -30); ctx.closePath(); ctx.fill();
+    // tronco (camiseta)
+    var lean = grounded ? stroke * 3 : 5;
+    ctx.fillStyle = "#ff6b4a";
+    ctx.beginPath();
+    ctx.moveTo(-10, -46);
+    ctx.quadraticCurveTo(-12 + lean, -66, -4 + lean, -74);
+    ctx.lineTo(12 + lean, -74);
+    ctx.quadraticCurveTo(15 + lean, -60, 12, -46);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-9 + lean * 0.7, -58, 21, 5);
+    // braços segurando o remo
+    limb(8 + lean, -70, 20 + stroke * 6, -62, handTopX, handTopY, "#e09a63", 7);
+    limb(2 + lean, -68, 14 + stroke * 8, -50, (handTopX + bladeX) / 2, (handTopY + bladeY) / 2, "#c97b4a", 7);
+    // cabeça + boné
+    var hx = 5 + lean, hy = -86;
+    ctx.fillStyle = "#e09a63";
+    ctx.beginPath(); ctx.arc(hx, hy, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#12303c";
+    ctx.beginPath(); ctx.arc(hx + 5, hy - 1, 2.1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#8a4f26"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(hx + 4, hy + 4, 4.5, 0.2, 1.7); ctx.stroke();
+    ctx.fillStyle = "#0e7c9c";
+    ctx.beginPath(); ctx.arc(hx, hy - 3, 12.5, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hx + 14, hy - 4, 10, 3.4, 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    drawSky();
+    drawSea();
+    for (var i = 0; i < obstacles.length; i++){
+      if (obstacles[i].kind === "turtle") drawTurtle(obstacles[i]); else drawBird(obstacles[i]);
+    }
+    drawPlayer();
+    // partículas
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    for (var j = 0; j < particles.length; j++){
+      var p = particles[j];
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.8));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // aviso de marco
+    if (state === "playing" && animT < milestoneUntil){
+      ctx.font = "800 " + (W < 700 ? 22 : 30) + "px ui-rounded, 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(255,255,255,.85)";
+      var tw = ctx.measureText(milestoneMsg).width + 44;
+      roundRect(W / 2 - tw / 2, 26, tw, 48, 24); ctx.fill();
+      ctx.fillStyle = "#0a5d78";
+      ctx.fillText(milestoneMsg, W / 2, 59);
+    }
+  }
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /* ---------- loop ---------- */
+  function fitCanvas(){
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.aspectRatio = W + "/" + H;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", fitCanvas);
+  fitCanvas();
+
+  var lastTs = 0;
+  function frame(ts){
+    var dt = Math.min(0.033, lastTs ? (ts - lastTs) / 1000 : 0.016);
+    lastTs = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  reset();
+  renderRecords();
+  showOverlay("ready");
+  updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
